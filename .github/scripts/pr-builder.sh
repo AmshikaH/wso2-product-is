@@ -272,26 +272,34 @@ else
 
   DEPENDENCY_VERSION=$(mvn -q -Dexec.executable=echo -Dexec.args='${project.version}' --non-recursive exec:exec)
   echo "Dependency Version: $DEPENDENCY_VERSION"
-  echo ""
-  echo "Applying PR $PULL_NUMBER as a diff..."
-  echo "=========================================================="
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o diff.diff "$PR_LINK.diff" || {
-    echo 'Downloading diff failed. Exiting...'
-    echo "::error::Downloading diff failed."
-    exit 1
-  }
-  if [ ! -s diff.diff ]; then
-    echo 'Downloaded diff is empty. Exiting...'
-    echo "::error::Downloaded diff is empty."
-    exit 1
+  if [ "$SKIP_DIFF" = "true" ]; then
+    echo ""
+    echo "SKIP_DIFF is true. Not applying PR $PULL_NUMBER; building $REPO as checked out (the PR is already merged)."
+    echo "=========================================================="
+    echo "::warning::Skipped applying the PR diff; testing $REPO as checked out."
+    git log --oneline -1
+  else
+    echo ""
+    echo "Applying PR $PULL_NUMBER as a diff..."
+    echo "=========================================================="
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o diff.diff "$PR_LINK.diff" || {
+      echo 'Downloading diff failed. Exiting...'
+      echo "::error::Downloading diff failed."
+      exit 1
+    }
+    if [ ! -s diff.diff ]; then
+      echo 'Downloaded diff is empty. Exiting...'
+      echo "::error::Downloaded diff is empty."
+      exit 1
+    fi
+    cat diff.diff
+    echo "=========================================================="
+    git apply diff.diff || {
+      echo 'Applying diff failed. Exiting...'
+      echo "::error::Applying diff failed."
+      exit 1
+    }
   fi
-  cat diff.diff
-  echo "=========================================================="
-  git apply diff.diff || {
-    echo 'Applying diff failed. Exiting...'
-    echo "::error::Applying diff failed."
-    exit 1
-  }
 
   echo ""
   echo "Building dependency repo $REPO..."

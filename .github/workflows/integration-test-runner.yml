@@ -6,6 +6,10 @@ on:
         description: "Enter PR link (ex: https://github.com/wso2-extensions/identity-inbound-auth-oauth/pull/1481)"
         default:
         required: true
+      skip_diff:
+        description: "Skip applying the PR diff and test the dependency repo as checked out (use when the PR is already merged)"
+        type: boolean
+        default: false
   # Runs against the "base branch + queued PRs" commit that GitHub builds for
   # the merge queue.
   merge_group:
@@ -69,7 +73,7 @@ jobs:
       - name: Print Input
         run: echo "Running the Test runner ${{ matrix.runner_id }} for PR - ${{ github.event.inputs.pr }}"
       - name: Comment build info
-        if: ${{ matrix.runner_id == 1 && github.event_name == 'workflow_dispatch' }}
+        if: ${{ matrix.runner_id == 1 && github.event_name == 'workflow_dispatch' && github.event.inputs.skip_diff != 'true' }}
         run: |
           owner=$(echo '${{github.event.inputs.pr}}' | cut -d "/" -f 4)
           repo=$(echo '${{github.event.inputs.pr}}' | cut -d "/" -f 5)
@@ -106,6 +110,7 @@ jobs:
         id: builder_step
         env:
           PR_LINK: ${{github.event.inputs.pr}}
+          SKIP_DIFF: ${{github.event.inputs.skip_diff}}
           JAVA_21_HOME: ${{env.J21HOME}}
         run: |
           bash .github/scripts/pr-builder.sh ${{ matrix.runner_id }} "${{ matrix.tests }}"
@@ -153,7 +158,7 @@ jobs:
     name: Comment the status and Approve PR
     needs: run-test-runners
     runs-on: ${{ github.repository == 'wso2/product-is' && fromJSON(format('["codebuild-wso2_product-is-{0}-{1}"]', github.run_id, github.run_attempt)) || 'ubuntu-latest' }}
-    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && github.event.inputs.skip_diff != 'true' }}
     steps:
       - name: Comment build status
         run: |
